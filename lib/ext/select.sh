@@ -1,30 +1,12 @@
 #!/usr/bin/env bash
 
 import std/system
-import std/string
 
-# 选择器：统一 fzf(终端) / rofi(图形) / native(数字回退) 三种后端，
-# 调用方只关心"选什么"，不关心用哪个界面（借鉴 dotfiles/settings 的 select_ui）。
-#
-# 后端选择：环境变量 SELECT_UI=gui|tui|native 优先；未设时自动探测
-#   fzf 存在 → tui；否则 rofi 且有图形会话 → gui；否则 native。
-# 注意：native 为强制；gui/tui 若对应后端不可用，会按 tui → gui → native 静默回退。
-#
-# 约定：
-#   - 候选数据换行分隔，经 -d 传入；缺省时从 stdin 读取。
-#   - 取消/无候选返回 1 且不输出，调用方据此判断（不要再包 || true）。
-#   - -s 传入"当前选中项"，后端据此定位高亮（记住内容、由后端换算行号）。
-#   - -i 传入预览命令模板（含 {}，替换为当前行）：fzf 用作 --preview，
-#     rofi 取其输出的图片路径作为图标。
-#   - -t/--theme 仅 rofi 后端生效；fzf 主题走 FZF_DEFAULT_OPTS 或自身配置。
-#
-# 用法：
-#   select.one  -p 主题 -d "$(list)" -s "$(current)"
-#   select.many -p 选择 -d "$(list)"
+# 选择器：fzf / rofi / native 三后端，按 SELECT_UI 或自动探测回退。
+# 约定：候选换行分隔（-d 或 stdin）；取消/无候选返回 1 且不输出。
 
 : "${SELECT_UI:=}"
 
-# 具体后端：偏好(SELECT_UI)可用则用，否则 tui → gui → native 逐级回退
 select.ui() {
 	case "${SELECT_UI:-tui}" in
 		native) echo native ;;
@@ -33,12 +15,10 @@ select.ui() {
 	esac
 }
 
-# rofi 可用且有图形会话（DISPLAY 或 WAYLAND_DISPLAY）
 select.gui.supported() {
 	system.command.exist rofi && system.gui_supported
 }
 
-# 当前选中项在数据中的 0-based 行号；未指定或未命中返回 -1
 select._row_of() {
 	local needle="$1" data="$2" i=0 line
 	[[ -n $needle ]] || {
@@ -55,7 +35,6 @@ select._row_of() {
 	printf '%s\n' -1
 }
 
-# 解析 -d/-p/-s 等常规选项；数据缺省时读 stdin。结果经 _SELECT_DATA/_SELECT_PROMPT 等返回。
 select._read_stdin() { [[ -t 0 ]] || cat; }
 
 select.one() {
@@ -103,7 +82,6 @@ select.many() {
 	esac
 }
 
-# fzf 后端: <prompt> <data> <selected> <header> <height> <image-cmd> <preview-window> <multi>
 select._fzf() {
 	local prompt="$1" data="$2" selected="${3:-}" header="${4:-}" height="${5:-40%}"
 	local image="${6:-}" preview="${7:-right:60%}" multi="${8:-}"
@@ -119,7 +97,6 @@ select._fzf() {
 	[[ -n $result ]] && printf '%s\n' "$result" || return 1
 }
 
-# rofi 后端: <prompt> <data> <selected> <image-cmd> <theme> <multi>
 select._rofi() {
 	local prompt="$1" data="$2" selected="${3:-}" image="${4:-}" theme="${5:-}" multi="${6:-}"
 	# Left/Right 让位给"取消/接受"（rofi 默认把它们绑给移动光标）
@@ -135,8 +112,7 @@ select._rofi() {
 
 	local result
 	if [[ -n $image ]]; then
-		# 每行附加 \0icon\x1f<路径>（rofi 解析，不进入返回值）；逐项解析预览图标。
-		# {} 占位符换成 $1，候选行作为位置参数传入，避免 eval 注入。
+		# 每行附加 \0icon\x1f<路径>；{} 换成 $1，候选行作位置参数避免 eval 注入
 		local icon_cmd="${image//\{\}/__SELECT_ARG__}"
 		icon_cmd="${icon_cmd//__SELECT_ARG__/\$1}"
 		result="$({
@@ -156,7 +132,6 @@ select._rofi() {
 	[[ -n $result ]] && printf '%s\n' "$result" || return 1
 }
 
-# 数字回退后端: <prompt> <data> <selected> <multi>（提示走 stderr，结果走 stdout）
 select._native() {
 	local prompt="$1" data="$2" selected="${3:-}" multi="${4:-}"
 	local -a opts=()
@@ -174,20 +149,18 @@ select._native() {
 		local -a picked=()
 		local n
 		for n in $answer; do
-			string.int.check "$n" && ((n >= 0 && n < i)) && picked+=("${opts[$n]}")
+			[[ $n =~ ^-?[0-9]+$ ]] && ((n >= 0 && n < i)) && picked+=("${opts[$n]}")
 		done
 		((${#picked[@]})) || return 1
 		printf '%s\n' "${picked[@]}"
 	else
 		printf 'Enter number (0-%d): ' "$((i - 1))" >&2
 		read -r answer || return 1
-		string.int.check "$answer" && ((answer >= 0 && answer < i)) && printf '%s\n' "${opts[$answer]}" || return 1
+		[[ $answer =~ ^-?[0-9]+$ ]] && ((answer >= 0 && answer < i)) && printf '%s\n' "${opts[$answer]}" || return 1
 	fi
 }
 
-# ---- 旧接口（deprecated）----
-# 兼容 select.single <prompt> <opt...> / select.multi <prompt> <opt...>。
-# select.multi 保持旧的"空格连接单行"输出。新代码请用 select.one/select.many。
+# deprecated：select.single/multi，新代码用 select.one/many
 select.single() {
 	local prompt="$1"
 	shift

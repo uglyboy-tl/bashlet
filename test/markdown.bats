@@ -7,11 +7,6 @@ setup() {
 	import std/markdown.sh
 }
 
-@test "markdown.escape escapes pipe characters" {
-	result=$(markdown.escape "test|pipe")
-	[ "$result" = "test\|pipe" ]
-}
-
 @test "markdown.header creates headers with correct levels" {
 	result=$(markdown.header 1 "Test")
 	[ "$result" = "# Test" ]
@@ -21,15 +16,6 @@ setup() {
 
 	result=$(markdown.header 6 "Test")
 	[ "$result" = "###### Test" ]
-}
-
-@test "markdown.h1-h6 functions work correctly" {
-	[ "$(markdown.h1 "Test")" = "# Test" ]
-	[ "$(markdown.h2 "Test")" = "## Test" ]
-	[ "$(markdown.h3 "Test")" = "### Test" ]
-	[ "$(markdown.h4 "Test")" = "#### Test" ]
-	[ "$(markdown.h5 "Test")" = "##### Test" ]
-	[ "$(markdown.h6 "Test")" = "###### Test" ]
 }
 
 @test "markdown.list creates bullet lists" {
@@ -67,6 +53,11 @@ setup() {
 	result=$(markdown.table.row "John" "")
 	expected="| John | - |"
 	[ "$result" = "$expected" ]
+}
+
+@test "markdown.table escapes pipe characters" {
+	[ "$(markdown.table.header "a|b" "c")" = $'| a\\|b| c|\n|---|---|' ]
+	[ "$(markdown.table.row "a|b" "")" = '| a\|b | - |' ]
 }
 
 @test "markdown.code creates code blocks" {

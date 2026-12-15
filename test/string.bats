@@ -102,42 +102,23 @@ setup() {
 	rm -f "$temp_file"
 }
 
+@test "string.escape.regex - 可选输出变量不打印" {
+	local r=""
+	string.escape.regex "a.b" r > "$BATS_TEST_TMPDIR/out"
+	[ ! -s "$BATS_TEST_TMPDIR/out" ]
+	[ "$r" = 'a\.b' ]
+}
+
 # ============ string.escape.sed 测试 ============
 
-@test "string.escape.sed - 普通字符串保持不变" {
-	run string.escape.sed "hello world"
-	[ "$status" -eq 0 ]
-	[ "$output" = "hello world" ]
-}
-
-@test "string.escape.sed - 转义 & 字符" {
-	run string.escape.sed "foo&bar"
-	[ "$status" -eq 0 ]
-	[ "$output" = "foo\&bar" ]
-}
-
-@test "string.escape.sed - 转义 | 字符" {
-	run string.escape.sed "a|b|c"
-	[ "$status" -eq 0 ]
-	[ "$output" = "a\|b\|c" ]
-}
-
-@test "string.escape.sed - 转义反斜杠" {
-	run string.escape.sed 'C:\Windows'
-	[ "$status" -eq 0 ]
-	[ "$output" = 'C:\\Windows' ]
-}
-
-@test "string.escape.sed - 混合特殊字符" {
-	run string.escape.sed 'C:\Windows&a|b'
-	[ "$status" -eq 0 ]
-	[ "$output" = "C:\\\\Windows\&a\|b" ]
-}
-
-@test "string.escape.sed - 空字符串返回空" {
-	run string.escape.sed ""
-	[ "$status" -eq 0 ]
-	[ "$output" = "" ]
+@test "string.escape.sed - 转义 & | \\ 与空串" {
+	[ "$(string.escape.sed 'foo&bar')" = 'foo\&bar' ]
+	[ "$(string.escape.sed 'a|b|c')" = 'a\|b\|c' ]
+	[ "$(string.escape.sed 'C:\Windows&a|b')" = 'C:\\Windows\&a\|b' ]
+	[ "$(string.escape.sed '')" = '' ]
+	local r=""
+	string.escape.sed 'a&b|c' r > /dev/null
+	[ "$r" = 'a\&b\|c' ]
 }
 
 # ============ string.escape.regex 测试 ============

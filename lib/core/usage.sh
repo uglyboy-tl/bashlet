@@ -2,7 +2,6 @@
 
 import std/ansi
 import std/console
-import std/map
 
 _USAGE_SCRIPT_FILENAME=${0##*/}
 _USAGE_SCRIPT_NAME=${SCRIPT_NAME:-$_USAGE_SCRIPT_FILENAME}
@@ -64,18 +63,18 @@ usage.show() {
 	local -n _cmd_ref="_ARGS_CURRENT_SUBCOMMAND"
 	local -n _cmd_desc_ref="_ARGS_SUBCOMMANDS_DESC"
 
+	local _a=${#_cmd_desc_ref[@]} _b=${#_opts_ref[@]} _c=${#_args_ref[@]} _d=${#_examples_ref[@]} _e=${#_notices_ref[@]}
 	echo ""
 	usage.title
 	echo ""
-	usage.usage $(($(map.len _cmd_desc_ref) > 0)) $(($(map.len _opts_ref) > 0)) $(($(map.len _args_ref) > 0))
+	usage.usage $((_a > 0)) $((_b > 0)) $((_c > 0))
 
-	[[ -z $_cmd_ref ]] && [[ $(map.len _cmd_desc_ref) -gt 0 ]] && usage.section "Commands" && usage.section.items _cmd_desc_ref
-	[[ $(map.len _opts_ref) -gt 0 ]] && usage.section "Options" && usage.section.items _opts_ref
-	[[ $(map.len _args_ref) -gt 0 ]] && usage.section "Arguments" && usage.section.items _args_ref
-	[[ $(map.len _examples_ref) -gt 0 ]] && usage.section "Examples" && usage.section.items _examples_ref
-	[[ $(map.len _notices_ref) -gt 0 ]] && usage.section "Notices" && usage.section.items _notices_ref
+	[[ -z $_cmd_ref && $_a -gt 0 ]] && usage.section "Commands" && usage.section.items _cmd_desc_ref
+	[[ $_b -gt 0 ]] && usage.section "Options" && usage.section.items _opts_ref
+	[[ $_c -gt 0 ]] && usage.section "Arguments" && usage.section.items _args_ref
+	[[ $_d -gt 0 ]] && usage.section "Examples" && usage.section.items _examples_ref
+	[[ $_e -gt 0 ]] && usage.section "Notices" && usage.section.items _notices_ref
 
-	# 当子命令变量为空时才显示 footer
 	[[ -z $_cmd_ref ]] && usage.footer || true
 }
 

@@ -53,9 +53,9 @@ PAYLOAD_UPDATE=1 tools/test payload.bats  # 增长后刷新基线
 ```
 bashlet/
 ├── lib/core/      # 领域装配：args log usage config config.persist report
-├── lib/std/       # 标准库：import array map string fs path system cache console console.layout console.epipe ansi ansi.powerline markdown
+├── lib/std/       # 标准库：import array map output string fs path system cache console console.layout console.epipe ansi ansi.powerline markdown
 ├── lib/ext/       # 可选：json requests requests.sse requests.cache github select llm
-├── tools/         # install / build / test
+├── tools/         # install / build / test / bench
 ├── test/          # Bats 测试（每个模块一个 <name>.bats）
 └── docs/adr/      # 架构决策记录
 ```
@@ -71,6 +71,7 @@ tools/build src/x.sh -o x  # 内联依赖成单文件（shfmt 可选；默认剥
                            # import 解析顺序：入口目录的 lib/ 优先（脚本私有模块），再回退框架 lib/
                            # 所以脚本可以自带 lib/ 放私有模块，与框架模块同名不冲突
 tools/install              # 在宿主仓库建立 lib/ 与 test/ 软链，生成 src/example.sh
+tools/bench [N]            # 热路径微基准（输出相对空函数调用基线的比值）
 ```
 
 ## 编码规范
@@ -176,6 +177,13 @@ declare -p __loaded_modules &>/dev/null 2>&1 && return 0
 . "$1" || return $?
 source "${mod}.sh" 2>/dev/null || source "$mod" 2>/dev/null || return 1
 ```
+
+### 8. 性能约定
+
+- **可选输出变量**：返回单个值的公开函数支持末尾可选变量名参数（不传仍打印），调用方直接 `fn ... var`，不要包 `$(...)`。实现统一用 `std/output` 的 `output.write <var> <value> [format]`；参数可变长的入口另给固定形式（如 `args.get.into`）。
+- **路径取值**：`path.*_dir var` 直接取目录，不读 `SCRIPT_*_DIR` 全局变量。
+- **fork 取舍**：只对热路径或高频调用点用内建/可选变量消除 fork；冷路径保留外部命令或辅助全局，避免增加载荷与复杂度。
+- 改热路径后跑 `tools/bench` 对比，并刷新 `test/payload/baseline.tsv`。
 
 ## 错误处理
 

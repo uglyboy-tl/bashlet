@@ -71,6 +71,7 @@ tools/build src/example.sh -o example
 | `map` | 关联数组操作 |
 | `string` | 字符串/类型/转义/base64 |
 | `fs` | 文件/目录、写入、查找替换、解压 |
+| `output` | 可选输出：把值写入变量，不传变量则写到 stdout |
 | `path` | XDG 目录与脚本名 |
 | `system` | 命令探测、OS/架构 |
 | `cache` | 通用 TTL 缓存：按命名空间 + 键存内容，只做存储与新鲜度判定，策略留给调用方 |
@@ -97,27 +98,34 @@ tools/build src/example.sh -o example
 
 > 约定：一切皆 `模块.函数()`；带 `_` 前缀为内部函数。此处只列常用公开函数。
 
-**core/args**：`init` `add_options` `add_subcommand` `process` `parse` `verify` `has` `get` `args` `arg` `opt.arg_index` `show_help` `name` `description` `dispatch`
+**core/args**：`init` `add_options` `add_subcommand` `add_subcommand_from` `add_subcommand_exec` `process` `parse` `verify` `has` `get` `get.into` `args` `arg` `show_help` `name` `description` `dispatch`
+> `add_subcommand_from` 的懒加载依赖 `import`，仅用于多脚本源码加载，不参与单文件构建。`add_subcommand_exec` 只接受可执行路径（不含参数）。`args.get.into <var> <option...>` 直接写入变量；`args.args [var]` 可选写入数组名。
 **core/log**：`debug` `info` `success` `warn` `error` `setLevel`
 **core/usage**：`name.set` `description.set` `title` `usage` `section` `section.items` `footer` `show` `version`
 **core/config**：`path` `register` `array.register` `loose` `load` `keys` `has` `get` `set` `sections` `array.items` `array.has` `array.get` `array.add` `array.set` `type` `desc`
+> `config.path`、`config.get`、`config.array.get`、`config.array.items` 支持末尾可选变量名，结果直接写入变量而不打印。
 **core/config.persist**：`update` `remove_section` `save`
 **core/report**：`dir.set` `reset` `init` `section` `subsection` `code` `table.begin` `table.add` `table.end` `export`
 
 **std/array**：`len` `contains` `append` `get` `has_duplicates`
 **std/map**：`len` `contains` `get`
-**std/string**：`trim` `base64.encode` `base64.decode` `escape.regex` `escape.sed` `int.check` `natural.check` `float.check` `is_ascii` `has_ansi`
-**std/fs**：`file.exists` `dir.exists` `write` `find` `replace` `insert` `rmline` `cleanup` `mktemp` `file.extract`
+**std/string**：`trim` `base64.encode` `base64.decode` `escape.regex` `escape.sed` `int.check` `natural.check` `float.check`
+> `string.escape.regex` / `string.escape.sed` 可选第 2 参数传变量名，结果直接写入变量而不打印。
+**std/fs**：`file.exists` `dir.exists` `write` `find` `replace` `insert` `cleanup` `mktemp` `file.extract`
+> `fs.find` 可选第 4 参数传变量名，行号直接写入变量而不打印。`fs.find` 使用 bash ERE（`[[ =~ ]]`）；`fs.replace/insert` 走 `sed`（BRE）。
+**std/output**：`write`（`output.write <var> <value> [<printf-format>]`，传变量名直接赋值，否则按格式打印）
 **std/path**：`script_name` `config_dir` `data_dir` `state_dir` `cache_dir` `log_dir`
+> 路径函数都支持可选输出变量：`path.config_dir var` 直接写入变量，不传则打印。
 **std/cache**：`dir` `key` `path` `fresh` `put` `get` `clear`
+> `cache.dir`/`cache.path` 可选最后参数传变量名；`cache.get <ns> <key> [ttl] [var]` 可选第 4 参数；`cache.key`/`cache.path` 同进程另留 `_CACHE_KEY`/`_CACHE_PATH`。仅面向文本内容（不含 NUL），二进制请直接按文件路径读写。
 **std/system**：`command.exist` `command.required` `command.result` `gui_supported` `os` `arch`
-**std/console**：`stdout` `stderr` `repeat` `align` `indent` `ansi_width` `mixed_width` `display_width`
+**std/console**：`stdout` `stderr` `repeat` `align` `indent` `display_width`
 **std/console.layout**：`section` `footer` `item.title` `item.item` `item.mid` `item.end` `item.raw`
 > `section` 打标题 + 下划线，`footer` 打分隔线 + 汇总行。但 `footer` 只在**自上次 `section` 以来输出过条目**时才打那条分隔线：否则「下划线 + 分隔线」会贴成两条，而空结果（如 `update` 全部已最新）本来就不需要闭合线。自己用 `printf` 画表格、不走 `item.*` 的调用方，要在输出前调一次 `item.raw` 置位。
 **std/console.epipe**：`init`
 **std/ansi**：`enable` `disable` `enable.color` `disable.color` `enable.style` `disable.style` `Color.IsAvailable`
 **std/ansi.powerline**：`enable.powerline` `disable.powerline` `Powerline.IsAvailable`（需 import 本模块才有 `POWERLINE_*`；`ansi.disable` 只重置颜色与样式）
-**std/markdown**：`escape` `header` `h1`…`h6` `list` `numbered` `todo` `table.header` `table.row` `code` `line` `link` `quote` `front_matter`
+**std/markdown**：`header` `list` `numbered` `todo` `table.header` `table.row` `code` `line` `link` `quote` `front_matter`
 
 **ext/json**：`run` `get` `available` `require`
 > `ext/json` 顶层只定位 jq，**首次真正用到时**才探活：缺 jq 时 `json.run`/`json.get` 报错并退出（`--help`/`-v`/`doctor` 仍可用）。调用点跑 jq 程序用 `json.run`（直接 exec、无额外命令替换）；`json.get <json> [filter]` 取一个值；需接住再降级的用 `json.available`（0=可用）。`json.require` 是 fail-loud 出口——包应在自己的入口（主 shell）调一次，否则 `json.run` 在子 shell 里的失败会被静默；`requests.init` 已替 HTTP 路径探过。
@@ -125,7 +133,7 @@ tools/build src/example.sh -o example
 > `ext/requests` 必须先调 `requests.init`（定位 curl、设默认头）；不再有懒初始化。缺 curl/jq 时 `exit 1`（硬依赖，调用方不必每处检查）。需要接住再降级的（doctor 的 probe、provider 表）先用 `requests.available`（curl && jq，0=齐）判断，通过了再 init。jq 的探活与定位归 `ext/json`。
 **ext/requests.sse**：`sse`
 **ext/requests.cache**：`path` `fresh` `fetch` `ensure`
-> `requests.cache.ensure URL [ttl秒]`：TTL 内零请求，过期发条件请求；回源失败但有旧缓存时降级使用。内容用 `requests.cache.path URL` 取。
+> `requests.cache.ensure URL [ttl秒]`：TTL 内零请求，过期发条件请求；回源失败但有旧缓存时降级使用。内容用 `requests.cache.path URL` 取（可选第 2 参数传变量名，路径直接写入变量）。
 **ext/github**：`init` `api` `release.latest` `release.first` `release.version` `release.pick` `asset.arch_regex` `asset.pattern` `asset.url` `contents.list` `raw.url` `url.insteadof`
 > `github.init` 先调 `requests.init`，参数透传；有 `GITHUB_TOKEN` 时自动加认证头。`asset.pattern` 展开 `{os}`/`{arch}`/`{libc}` 占位符供 `asset.url`/`release.pick` 使用；`{libc}` 自带前导 `-` 且整体可选（如 `uv-{arch}-unknown-{os}{libc}` 同时容忍 `-linux-gnu` / `-linux-musl` / `-linux`）。
 **ext/select**：`one` `many` `ui` `gui.supported`
@@ -152,6 +160,7 @@ tools/build src/my-script.sh -o my-tool   # 内联依赖成单文件（需 shfmt
 #     入口脚本写 `# build:keep-env` 可让该产物保留 .env，
 #     保留时 build 把它插在模块内联**之前**（模块顶层读的环境变量才拿得到）。
 
+tools/bench [N]                           # 热路径微基准（相对空函数调用基线的比值）
 tools/test payload.bats                   # 载荷棘轮：各模块字节基线（只允许下降/持平）
 PAYLOAD_UPDATE=1 tools/test payload.bats  # 增长后刷新基线
 ```

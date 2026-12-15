@@ -1,28 +1,48 @@
 #!/usr/bin/env bash
 
 import std/string
+import std/output
 
 fs.file.exists() { [[ -f $1 ]]; }
 
 fs.dir.exists() { [[ -d $1 ]]; }
 
 fs.write() {
-	local _f="$1"
-	mkdir -p "$(dirname "$1")"
+	local _f="$1" _d
+	[[ $_f == */* ]] && {
+		_d="${_f%/*}"
+		[[ -n $_d ]] || _d="/"
+		[[ -d $_d ]] || mkdir -p "$_d"
+	}
 	shift
-	(($# > 0)) && printf "%s\n" "$@" > "$_f" || : > "$_f"
+	(($#)) && {
+		printf "%s\n" "$@" > "$_f"
+		return
+	}
+	: > "$_f"
 }
 
-fs.find() { local _n=$(awk -v s="${3:-1}" -v p="$2" 'NR>=s && $0~p{print NR; exit}' "$1" 2> /dev/null) && [[ $_n ]] && echo "$_n" || return 1; }
+fs.find() {
+	local _f="$1" _p="$2" _s="${3:-1}" _l _i=0 _r=""
+	[[ -f $_f ]] || return 1
+	[[ $_s =~ ^[0-9]+$ ]] && ((_s > 1)) || _s=1
+	while IFS= read -r _l || [[ -n $_l ]]; do
+		((++_i < _s)) && continue
+		[[ $_l =~ $_p ]] || continue
+		_r=$_i
+		break
+	done < "$_f"
+	[[ $_r ]] || return 1
+	output.write "${4:-}" "$_r" '%s\n'
+}
 
 fs.replace() {
-	local _repl=$(string.escape.sed "$3")
-	[[ -n ${4:-} ]] && sed -i "${4},/$2/{/$2/{s|.*|$_repl|}}" "$1" || sed -i "/$2/{s|.*|$_repl|}" "$1"
+	local _r
+	string.escape.sed "$3" _r || return 1
+	[[ -n ${4:-} ]] && sed -i "${4},/$2/{/$2/{s|.*|$_r|}}" "$1" || sed -i "/$2/{s|.*|$_r|}" "$1"
 }
 
 fs.insert() { sed -i "/$2/a\\$3" "$1" 2> /dev/null; }
-
-fs.rmline() { [[ -n $4 ]] && sed -i "${4},/$2/{/$2/d}" "$1" 2> /dev/null || sed -i "/$2/d" "$1" 2> /dev/null; }
 
 # shellcheck disable=SC2012
 fs.cleanup() { ls -t "${1}"* 2> /dev/null | tail -n +$((${2:-3} + 1)) | xargs -r rm -f; } # 保留最新的 n 个文件 (默认 3 个)

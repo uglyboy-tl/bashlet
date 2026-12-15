@@ -155,6 +155,20 @@ teardown() {
 @test "config.get: existing key" {
 	config.register "key1" "default" "string"
 	[ "$(config.get key1)" = "default" ]
+	local v=""
+	config.get key1 v > /dev/null
+	[ "$v" = "default" ]
+}
+
+@test "config.array.get / items: 可选输出变量接收结果" {
+	config.array.register "arr" "field" ""
+	config.array.add "arr" "item1 item2"
+	config.array.set "arr" "item1" "field" "value"
+	local items="" value=""
+	config.array.items arr items > /dev/null
+	config.array.get arr item1 field value > /dev/null
+	[[ $items == *item1* && $items == *item2* ]]
+	[ "$value" = "value" ]
 }
 
 @test "config.get: non-existent key returns error" {
@@ -209,6 +223,14 @@ teardown() {
 	echo 'key = value' > "$_CONFIG_PATH"
 	result=$(config.path)
 	[ "$result" = "/tmp/custom_config_$$.toml" ]
+	unset _CONFIG_PATH
+}
+
+@test "config.path: 可选输出变量接收路径" {
+	export _CONFIG_PATH="/tmp/custom_config_$$.toml"
+	local p=""
+	config.path p > /dev/null
+	[ "$p" = "/tmp/custom_config_$$.toml" ]
 	unset _CONFIG_PATH
 }
 

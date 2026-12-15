@@ -2,6 +2,7 @@
 
 import std/array
 import std/map
+import std/output
 import std/path
 import core/log
 
@@ -12,15 +13,31 @@ declare -gA _CONFIG_VALUES=()
 declare -gA _CONFIG_TYPES=()
 declare -gA _CONFIG_DESCS=()
 declare -gi _CONFIG_STRICT_MODE=1
+_CONFIG_PATH_RESOLVED=""
 
-config.path() {
-	[[ -n ${_CONFIG_PATH+x} ]] && echo "$_CONFIG_PATH" && return 0
+_config.resolve_path() {
+	[[ -n ${_CONFIG_PATH:-} ]] && {
+		_CONFIG_PATH_RESOLVED="$_CONFIG_PATH"
+		return 0
+	}
 	local _f="config.toml"
-	[[ -f $_f ]] && echo "$_f" && return 0
-	_f="$(path.config_dir)/config.toml"
-	[[ -f $_f ]] && echo "$_f" && return 0
+	[[ -f $_f ]] && {
+		_CONFIG_PATH_RESOLVED="$_f"
+		return 0
+	}
+	path.config_dir _f || return 1
+	_f="$_f/config.toml"
+	[[ -f $_f ]] && {
+		_CONFIG_PATH_RESOLVED="$_f"
+		return 0
+	}
 	log.error "config file not found: $_f"
 	return 1
+}
+
+config.path() {
+	_config.resolve_path || return 1
+	output.write "${1:-}" "$_CONFIG_PATH_RESOLVED" '%s\n'
 }
 
 config.register() {
@@ -38,8 +55,11 @@ config.array.register() {
 config.loose() { _CONFIG_STRICT_MODE=0; }
 
 config.load() {
-	local _f="${1:-$(config.path)}" _in_arr=false _table=""
-	[[ -z $_f ]] && return 1
+	local _f="${1:-}" _in_arr=false _table=""
+	if [[ -z $_f ]]; then
+		_config.resolve_path || return 1
+		_f="$_CONFIG_PATH_RESOLVED"
+	fi
 
 	while IFS= read -r line || [[ -n $line ]]; do
 		[[ $line =~ ^[[:space:]]*$ ]] && continue
@@ -71,7 +91,7 @@ config.keys() { printf "%s\n" "${_CONFIG_REGISTERED[@]}"; }
 
 config.has() { [[ -v "_CONFIG_VALUES[$1]" ]]; }
 
-config.get() { [[ -v "_CONFIG_VALUES[$1]" ]] && echo "${_CONFIG_VALUES[$1]}" || return 1; }
+config.get() { [[ -v "_CONFIG_VALUES[$1]" ]] && output.write "${2:-}" "${_CONFIG_VALUES[$1]}" '%s\n' || return 1; }
 
 config.set() {
 	! array.contains "_CONFIG_REGISTERED" "$1" && {
@@ -96,9 +116,8 @@ config.sections() {
 	printf "%s\n" "${!seen[@]}"
 }
 
-config.array.items() { [[ -v "_CONFIG_ARRAY_ITEMS[$1]" ]] && echo "${_CONFIG_ARRAY_ITEMS[$1]}"; }
+config.array.items() { [[ -v "_CONFIG_ARRAY_ITEMS[$1]" ]] && output.write "${2:-}" "${_CONFIG_ARRAY_ITEMS[$1]}" '%s\n'; }
 
-# 内部：关联数组 $1 的 key $2 对应的空格分隔列表是否含 token $3（拆成数组后复用 array.contains）
 _config.list.contains() {
 	local -n _ref="$1"
 	local -a _t=()
@@ -112,7 +131,7 @@ config.array.has() {
 	(($# >= 3)) && _config.list.contains _CONFIG_ARRAY_REGISTERED "$1" "$3" || (($# < 3)) || return 1
 }
 
-config.array.get() { [[ -v "_CONFIG_VALUES["$1.$2.$3"]" ]] && echo "${_CONFIG_VALUES["$1.$2.$3"]}" || return 1; }
+config.array.get() { [[ -v "_CONFIG_VALUES["$1.$2.$3"]" ]] && output.write "${4:-}" "${_CONFIG_VALUES["$1.$2.$3"]}" '%s\n' || return 1; }
 
 config.array.add() {
 	_config.list.contains _CONFIG_ARRAY_ITEMS "$1" "$2" && return 0

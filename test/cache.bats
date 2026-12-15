@@ -28,6 +28,14 @@ setup() {
 	[ "$(cache.dir)" = "$BATS_TEST_TMPDIR/override" ]
 }
 
+@test "cache.dir / cache.path - 可选输出变量接收结果" {
+	local d="" p=""
+	cache.dir demo d > /dev/null
+	cache.path demo k1 p > /dev/null
+	[ "$d" = "$BATS_TEST_TMPDIR/xdg-cache/$(path.script_name)/demo" ]
+	[ "$p" = "$BATS_TEST_TMPDIR/xdg-cache/$(path.script_name)/demo/k1" ]
+}
+
 @test "cache.path - 落在 <根>/<ns>/<键>" {
 	local p
 	p="$(cache.path demo k1)"
@@ -50,6 +58,19 @@ setup() {
 	run cache.get demo k1 60
 	assert_success
 	assert_output 'hello 世界'
+}
+
+@test "cache.put / cache.get - 保留尾部换行" {
+	cache.put demo nl $'a\nb\n'
+	cache.get demo nl 60 > "$BATS_TEST_TMPDIR/nl.out"
+	cmp -s "$BATS_TEST_TMPDIR/nl.out" <(printf 'a\nb\n')
+}
+
+@test "cache.get - 可选输出变量接收内容" {
+	local content=""
+	cache.put demo key 'hello world'
+	cache.get demo key 60 content > /dev/null
+	[ "$content" = 'hello world' ]
 }
 
 @test "cache.get - 缺 ttl 或 ttl=0 视为过期，返回非 0" {

@@ -2,6 +2,7 @@
 # shellcheck disable=SC2016
 
 import std/cache
+import std/output
 import core/log
 import ext/requests
 
@@ -12,8 +13,12 @@ import ext/requests
 # 本模块会自行设置 If-None-Match / If-Modified-Since（只在本次请求的子 shell 内生效，
 # 不外泄到全局默认头），调用方不要再设这两个头。
 
-# 缓存文件路径：存储交给 std/cache（<cache_dir>/http/<URL 哈希>），本模块只管 HTTP 那部分
-requests.cache.path() { cache.path http "$(cache.key "$1")"; }
+# 缓存文件路径；可选第 2 参数传变量名直接接收路径
+requests.cache.path() {
+	cache.key "$1" > /dev/null || return 1
+	cache.path http "$_CACHE_KEY" > /dev/null || return 1
+	output.write "${2:-}" "$_CACHE_PATH"
+}
 
 # 缓存年龄是否小于 ttl 秒（ttl=0 或非法恒为过期）
 requests.cache.fresh() { cache.fresh "$1" "${2:-0}"; }
@@ -22,7 +27,7 @@ requests.cache.fresh() { cache.fresh "$1" "${2:-0}"; }
 # 返回 0=缓存可用，1=失败
 requests.cache.fetch() {
 	local url="$1" cache meta tmp response code etag="" modified=""
-	cache=$(requests.cache.path "$url") || return 1
+	requests.cache.path "$url" cache || return 1
 	meta="$cache.meta"
 	tmp="$cache.tmp"
 
@@ -63,7 +68,7 @@ requests.cache.fetch() {
 # 结果通过 requests.cache.path "$url" 获取
 requests.cache.ensure() {
 	local url="$1" cache
-	cache=$(requests.cache.path "$url") || return 1
+	requests.cache.path "$url" cache || return 1
 	requests.cache.fresh "$cache" "${2:-0}" && return 0
 	requests.cache.fetch "$url" && return 0
 	[[ -f $cache ]] && log.warn "requests.cache: origin fetch failed, falling back to stale cache ($url)" && return 0

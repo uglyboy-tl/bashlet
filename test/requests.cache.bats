@@ -33,6 +33,13 @@ teardown() {
 	[ "$p1" != "$p3" ]
 }
 
+@test "requests.cache.path - 可选输出变量接收路径" {
+	local p=""
+	requests.cache.path "$URL" p > "$BATS_TEST_TMPDIR/out"
+	[ ! -s "$BATS_TEST_TMPDIR/out" ]
+	[ "$p" = "$(requests.cache.path "$URL")" ]
+}
+
 @test "requests.cache.fresh - TTL 内为真，TTL=0 为假" {
 	local cache
 	cache=$(requests.cache.path "$URL")

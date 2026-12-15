@@ -16,7 +16,9 @@
 #   deploy   部署应用
 #
 
-PROJECT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+_dir="${BASH_SOURCE[0]%/*}"
+[[ $_dir == "${BASH_SOURCE[0]}" ]] && _dir="."
+PROJECT_ROOT=$(cd "$_dir/.." && pwd)
 source "$PROJECT_ROOT/lib/std/import.sh"
 
 import core/args
@@ -45,7 +47,7 @@ cmd_build() {
 
   args.has "-c" "--clean" && log.info "  $POWERLINE_ARROW_RIGHT 清理旧构建文件"
 
-  target=$(args.get "-t" "--target") || target="release"
+  args.get.into target "-t" "--target" || target="release"
   log.info "  $POWERLINE_ARROW_RIGHT 构建目标: $target"
 
   args.has "-v" "--verbose" && log.info "  $POWERLINE_ARROW_RIGHT 启用详细输出"
@@ -70,7 +72,8 @@ cmd_test() {
 
   log.info "运行测试..."
 
-  filter=$(args.get "-f" "--filter") && log.info "  $POWERLINE_ARROW_RIGHT 过滤模式: $filter"
+  local filter=""
+  args.get.into filter "-f" "--filter" && log.info "  $POWERLINE_ARROW_RIGHT 过滤模式: $filter"
   args.has "-w" "--watch" && log.info "  $POWERLINE_ARROW_RIGHT 监视模式已启用"
   args.has "--coverage" && log.info "  $POWERLINE_ARROW_RIGHT 生成覆盖率报告"
 
@@ -91,7 +94,8 @@ cmd_deploy() {
 
   args.process "$@"
 
-  env=$(args.get "-e" "--env") || {
+  local env=""
+  args.get.into env "-e" "--env" || {
     log.error "请指定部署环境 (-e <env>)"
     return 1
   }

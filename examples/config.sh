@@ -4,7 +4,9 @@
 # 通过代码展示配置注册、加载、数组配置和保存功能
 #
 
-PROJECT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+_dir="${BASH_SOURCE[0]%/*}"
+[[ $_dir == "${BASH_SOURCE[0]}" ]] && _dir="."
+PROJECT_ROOT=$(cd "$_dir/.." && pwd)
 source "$PROJECT_ROOT/lib/std/import.sh"
 
 import core/config
@@ -40,14 +42,17 @@ EOF
   config.load config-example.toml
 
   # 3. 使用配置 - 获取应用信息
-  app_name=$(config.get app.name)
-  app_version=$(config.get app.version)
+  local app_name app_version
+  config.get app.name app_name
+  config.get app.version app_version
 
   # 4. 使用配置 - 处理服务器列表
-  server_items=$(config.array.items servers)
+  local server_items="" server
+  config.array.items servers server_items
   for server in $server_items; do
-    host=$(config.array.get servers "$server" host)
-    port=$(config.array.get servers "$server" port)
+    local host="" port=""
+    config.array.get servers "$server" host host
+    config.array.get servers "$server" port port
     # 在实际应用中，这里会使用这些配置进行连接等操作
   done
 

@@ -483,6 +483,25 @@ EOF
 	grep -q '^\[packages.lf\]$' "$f"
 }
 
+@test "config.persist.update: 段内新增键不误改后续段同名键" {
+	local f="/tmp/test_update_scope_$$.toml"
+	config.register "a.x" "" "string"
+	config.register "b.x" "" "string"
+	printf '[a]\nother = "1"\n\n[b]\nx = "old-b"\n' > "$f"
+	config.persist.update "a.x" "new-a" "$f"
+	grep -q '^x = "new-a"$' "$f"
+	grep -q '^x = "old-b"$' "$f"
+}
+
+@test "config.persist.update: 顶层新键插在首个段前" {
+	local f="/tmp/test_update_toplevel_$$.toml"
+	config.register "top" "" "string"
+	printf '[b]\nx = "old"\n' > "$f"
+	config.persist.update "top" "new" "$f"
+	grep -q '^top = "new"$' "$f"
+	[ "$(grep -n '^top = "new"$' "$f" | cut -d: -f1)" -lt "$(grep -n '^\[b\]$' "$f" | cut -d: -f1)" ]
+}
+
 @test "config.persist.update: 值含引号或换行时报错且不改文件" {
 	local f="/tmp/test_update_badvalue_$$.toml"
 	printf '[packages.x]\nrepo = "old"\n' > "$f"

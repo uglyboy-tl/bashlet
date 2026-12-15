@@ -240,6 +240,12 @@ line2"
 	[ "$output" = "8" ]
 }
 
+@test "console.display_width - 可选输出变量接收宽度" {
+	local w=""
+	console.display_width "中文ab" w > /dev/null
+	[ "$w" = "6" ]
+}
+
 @test "console.display_width - 空字符串 → 0" {
 	run console.display_width ""
 	[ "$status" -eq 0 ]

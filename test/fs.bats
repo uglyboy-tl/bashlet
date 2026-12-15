@@ -4,6 +4,7 @@ load 'test_helper/common-setup'
 
 setup() {
 	_common_setup
+	import std/string
 	import std/fs
 }
 
@@ -156,6 +157,13 @@ teardown() {
 
 	# 清理
 	rm -rf "/tmp/existing_dir_$$"
+}
+
+@test "fs.write - 无目录的相对路径也能写入" {
+	cd "$BATS_TEST_TMPDIR"
+	run fs.write "plain.txt" "内容"
+	[ "$status" -eq 0 ]
+	[ "$(cat plain.txt)" = "内容" ]
 }
 
 @test "fs.write - 无写入权限时失败" {
@@ -575,6 +583,14 @@ teardown() {
 	rm -f "$test_file"
 }
 
+@test "fs.find - 可选输出变量接收行号" {
+	local test_file="/tmp/test_find_var_$$.txt" n=""
+	fs.write "$test_file" "apple" "banana"
+	fs.find "$test_file" "banana" "" n
+	[ "$n" = "2" ]
+	rm -f "$test_file"
+}
+
 @test "fs.find - 使用 string.escape.regex 匹配" {
 	local test_file="/tmp/test_regex_escape_$$.txt"
 	fs.write "$test_file" "item[0] = value" "item[1] = other"
@@ -676,104 +692,6 @@ teardown() {
 
 	local content=$(cat "$test_file")
 	[ "$content" = $'line1\nline2\nlast line' ]
-
-	rm -f "$test_file"
-}
-
-# ============ fs.rmline 测试 ============
-
-@test "fs.rmline - 删除所有匹配行（无第4参数）" {
-	local test_file="/tmp/test_rmline_all_$$.txt"
-	fs.write "$test_file" "apple pie" "banana bread" "apple juice"
-
-	run fs.rmline "$test_file" "apple"
-	[ "$status" -eq 0 ]
-
-	local content=$(cat "$test_file")
-	[ "$content" = "banana bread" ]
-
-	rm -f "$test_file"
-}
-
-@test "fs.rmline - 从指定行号开始删除第一个匹配" {
-	local test_file="/tmp/test_rmline_from_$$.txt"
-	fs.write "$test_file" "apple first" "banana" "apple second" "cherry"
-
-	run fs.rmline "$test_file" "apple" "" "2"
-	[ "$status" -eq 0 ]
-
-	local content=$(cat "$test_file")
-	[ "$content" = $'apple first\nbanana\ncherry' ]
-
-	rm -f "$test_file"
-}
-
-@test "fs.rmline - 模式不存在时不修改文件" {
-	local test_file="/tmp/test_rmline_nomatch_$$.txt"
-	fs.write "$test_file" "line1" "line2" "line3"
-	local original_content=$(cat "$test_file")
-
-	run fs.rmline "$test_file" "nonexistent"
-	[ "$status" -eq 0 ]
-
-	local content=$(cat "$test_file")
-	[ "$content" = "$original_content" ]
-
-	rm -f "$test_file"
-}
-
-@test "fs.rmline - 使用正则表达式删除" {
-	local test_file="/tmp/test_rmline_regex_$$.txt"
-	fs.write "$test_file" "# comment 1" "code line" "# comment 2" "another code"
-
-	run fs.rmline "$test_file" "^#"
-	[ "$status" -eq 0 ]
-
-	local content=$(cat "$test_file")
-	[ "$content" = $'code line\nanother code' ]
-
-	rm -f "$test_file"
-}
-
-@test "fs.rmline - 删除单行文件" {
-	local test_file="/tmp/test_rmline_single_$$.txt"
-	fs.write "$test_file" "only line"
-
-	run fs.rmline "$test_file" "only"
-	[ "$status" -eq 0 ]
-
-	local content=$(cat "$test_file")
-	[ -z "$content" ]
-
-	rm -f "$test_file"
-}
-
-@test "fs.rmline - 起始行号之后无匹配时不修改" {
-	local test_file="/tmp/test_rmline_no_match_after_$$.txt"
-	fs.write "$test_file" "apple first" "banana" "apple second"
-	local original_content=$(cat "$test_file")
-
-	# 从第3行开始查找 "apple"，应该能找到第3行的 "apple second"
-	# 但让我们测试从第4行开始（超出范围）
-	run fs.rmline "$test_file" "apple" "" "4"
-	[ "$status" -eq 0 ]
-
-	local content=$(cat "$test_file")
-	# 应该没有变化
-	[ "$content" = "$original_content" ]
-
-	rm -f "$test_file"
-}
-
-@test "fs.rmline - 删除空行" {
-	local test_file="/tmp/test_rmline_empty_$$.txt"
-	fs.write "$test_file" "line1" "" "line3"
-
-	run fs.rmline "$test_file" "^$"
-	[ "$status" -eq 0 ]
-
-	local content=$(cat "$test_file")
-	[ "$content" = $'line1\nline3' ]
 
 	rm -f "$test_file"
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-import std/string
+import std/output
 
 console.stdout() { printf "%s\n" "$*"; }
 
@@ -10,7 +10,6 @@ console.repeat() {
 	local char="$1" repeat=${2:-0}
 	((repeat <= 0)) && return
 	if [[ ${#char} -eq 1 ]]; then
-		# 纯内置：printf -v 填充 + 参数展开替换，零外部进程
 		local _pad
 		printf -v _pad '%*s' "$repeat" ''
 		printf '%s' "${_pad// /$char}"
@@ -23,34 +22,25 @@ console.repeat() {
 	fi
 }
 
-console.align() {
-	local padding=$(($1 - $(console.display_width "$2")))
-	((padding > 0)) && printf "%s%${padding}s%s\n" "$2" "" "${*:3}" || printf "%s%s\n" "$2" "${*:3}"
-}
-
-console.indent() { console.align $(($1 * 2)) "" "${*:2}"; }
-
-console.ansi_width() {
-	local width=0 i=0 len=${#1} flag=0
+_console.ansi_width() {
+	local width=0 i=0 len=${#1} flag=0 char
 	while ((i < len)); do
-		local char="${1:$((i++)):1}"
+		char="${1:$((i++)):1}"
 		((flag)) && {
 			[[ $char =~ [a-zA-Z] ]] && flag=0
 			continue
 		}
 		[[ $char == $'\x1b' ]] && flag=1 && continue
-		((width++))
+		((width += 1))
 	done
-	echo "$width"
+	_CONSOLE_WIDTH=$width
 }
 
-console.mixed_width() {
-	local width=0 flag=0 i=0
-	local hex_bytes=$(printf "%s" "$1" | od -An -tx1 -v | tr -d ' \n')
-	local len=${#hex_bytes}
+_console.mixed_width() {
+	local LC_ALL=C
+	local width=0 flag=0 i=0 num s="$1" len=${#1}
 	while ((i < len)); do
-		local num=$((0x${hex_bytes:i:2}))
-		i=$((i + 2))
+		printf -v num '%d' "'${s:i++:1}"
 		((flag)) && {
 			(((num >= 0x41 && num <= 0x5A) || (num >= 0x61 && num <= 0x7A))) && flag=0
 			continue
@@ -60,32 +50,49 @@ console.mixed_width() {
 			continue
 		}
 		((num <= 0x7F)) && {
-			((width++))
+			((width += 1))
 			continue
 		}
 		((num >= 0xC2 && num <= 0xDF)) && {
-			((width++))
-			i=$((i + 2))
+			((width += 1))
+			i=$((i + 1))
 			continue
 		}
 		((num >= 0xE0 && num <= 0xEF)) && {
 			((width += 2))
-			i=$((i + 4))
+			i=$((i + 2))
 			continue
 		}
 		((num >= 0xF0 && num <= 0xF7)) && {
 			((width += 2))
-			i=$((i + 6))
+			i=$((i + 3))
 		}
 	done
-	echo "$width"
+	_CONSOLE_WIDTH=$width
+}
+
+_console.display_width() {
+	local s="${1:-}"
+	[[ $s ]] || {
+		_CONSOLE_WIDTH=0
+		return 0
+	}
+	[[ $s == *[![:ascii:]]* ]] && {
+		_console.mixed_width "$s"
+		return 0
+	}
+	[[ $s == *$'\x1b'* ]] && _console.ansi_width "$s" || _CONSOLE_WIDTH=${#s}
 }
 
 console.display_width() {
-	[[ $1 ]] || {
-		echo "0"
-		return
-	}
-	! string.is_ascii "$1" && console.mixed_width "$1" && return
-	string.has_ansi "$1" && console.ansi_width "$1" || echo "${#1}"
+	_console.display_width "${1:-}"
+	output.write "${2:-}" "$_CONSOLE_WIDTH" '%s\n'
 }
+
+console.align() {
+	_console.display_width "$2"
+	local padding=$(($1 - _CONSOLE_WIDTH))
+	((padding > 0)) && printf "%s%${padding}s%s\n" "$2" "" "${*:3}" || printf "%s%s\n" "$2" "${*:3}"
+}
+
+console.indent() { console.align $(($1 * 2)) "" "${*:2}"; }

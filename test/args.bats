@@ -39,6 +39,28 @@ teardown() {
 	[ "$status" -ne 0 ]
 }
 
+@test "args.get.into - 直接写入变量且不打印" {
+	args.parse --file filename.txt
+	local v=""
+	args.get.into v "--file" > "$BATS_TEST_TMPDIR/out"
+	[ ! -s "$BATS_TEST_TMPDIR/out" ]
+	[ "$v" = "filename.txt" ]
+}
+
+@test "args.get.into - 选项不存在返回非 0" {
+	args.parse -f filename.txt
+	local v=""
+	! args.get.into v "-x"
+	[ -z "$v" ]
+}
+
+@test "args.args - 可选输出变量接收数组名" {
+	local name=""
+	args.args name > "$BATS_TEST_TMPDIR/out"
+	[ ! -s "$BATS_TEST_TMPDIR/out" ]
+	[ "$name" = "_ARGS_FINAL_ARGS" ]
+}
+
 # ============ args.arg 测试 ============
 
 @test "args.arg - 通过索引获取第一个位置参数" {
@@ -543,6 +565,46 @@ setup_verify() {
 	[ ${#_ARGS_HELP_NOTICES[@]} -gt 0 ]
 }
 
+# ============ args.add_subcommand_from 测试 ============
+
+@test "args.add_subcommand_from - 登记模块与函数" {
+	args.add_subcommand_from std/path myscript "脚本目录" path.config_dir
+	[[ -v "_ARGS_SUBCOMMANDS[myscript]" ]]
+	[ "${_ARGS_SUBCOMMANDS[myscript]}" = "@lazy:std/path:path.config_dir" ]
+	[ "${_ARGS_SUBCOMMANDS_DESC[myscript]}" = "脚本目录" ]
+}
+
+@test "args.add_subcommand_from - dispatch 时加载模块并执行函数" {
+	SCRIPT_NAME="MyApp"
+	args.add_subcommand_from std/path myscript "脚本目录" path.config_dir
+	result=$(args.dispatch myscript)
+	[ "$result" = "$XDG_CONFIG_HOME/myapp" ]
+}
+
+@test "args.add_subcommand_from - 模块不存在时返回非 0" {
+	args.add_subcommand_from std/nonexistent broken "坏了" no_such_fn
+	! (args.dispatch broken) 2> /dev/null
+}
+
+# ============ args.add_subcommand_exec 测试 ============
+
+@test "args.add_subcommand_exec - 登记命令" {
+	args.add_subcommand_exec greet "打招呼" /bin/echo
+	[[ -v "_ARGS_SUBCOMMANDS[greet]" ]]
+	[ "${_ARGS_SUBCOMMANDS[greet]}" = "@exec:/bin/echo" ]
+	[ "${_ARGS_SUBCOMMANDS_DESC[greet]}" = "打招呼" ]
+}
+
+@test "args.add_subcommand_exec - dispatch 时 exec 目标命令" {
+	args.add_subcommand_exec greet "打招呼" /bin/echo
+	result=$(args.dispatch greet hello)
+	[ "$result" = "hello" ]
+}
+
+@test "args.add_subcommand_exec - 命令不存在时返回非 0" {
+	! bash -c 'source "$1/lib/std/import.sh"; import core/args; args.add_subcommand_exec broken "坏了" /nonexistent/cmd; args.dispatch broken' _ "$PROJECT_ROOT" 2> /dev/null
+}
+
 # ============ args.add_subcommand 测试 ============
 
 @test "args.add_subcommand - 函数存在但不执行任何操作" {
@@ -659,26 +721,6 @@ SCRIPT
 	rm -f "$tmp_script"
 	[ "$status" -eq 1 ]
 	[[ $output != *"should not reach"* ]]
-}
-
-# ============ 辅助函数测试 ============
-
-@test "args.opt.arg_index - 返回选项的参数索引" {
-	args.parse -f file.txt
-	result=$(args.opt.arg_index "-f")
-	[ "$result" = "0" ]
-}
-
-@test "args.opt.arg_index - 无参数的选项返回空" {
-	args.parse -v
-	result=$(args.opt.arg_index "-v")
-	[ -z "$result" ]
-}
-
-@test "args.opt.arg_index - 不存在的选项返回空" {
-	args.parse -f file.txt
-	result=$(args.opt.arg_index "-x")
-	[ -z "$result" ]
 }
 
 # ============ args.args 测试 ============

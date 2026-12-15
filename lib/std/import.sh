@@ -4,7 +4,9 @@
 	exit 1
 } || true
 
-readonly _LIB_DIR="$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)"
+_LIB_DIR="${BASH_SOURCE[0]%/*}"
+[[ $_LIB_DIR == /* ]] && _LIB_DIR="${_LIB_DIR%/*}" || _LIB_DIR="$(cd "$_LIB_DIR/.." && pwd)"
+readonly _LIB_DIR
 
 declare -p __loaded_modules &> /dev/null 2>&1 && return 0
 declare -ga __loaded_modules=("$_LIB_DIR/std/import.sh")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 import std/array
-import std/map
+import std/output
 import core/log
 import core/usage
 
@@ -63,13 +63,33 @@ args.add_subcommand() {
 	_ARGS_SUBCOMMANDS_DESC["$1"]="$2"
 }
 
+args.add_subcommand_from() {
+	args.add_subcommand "$2" "$3" "@lazy:$1:$4"
+}
+
+args.add_subcommand_exec() {
+	args.add_subcommand "$1" "$2" "@exec:$3"
+}
+
 args.dispatch() {
 	local cmd="${1:-}"
 	[[ -v "_ARGS_SUBCOMMANDS[$cmd]" ]] && {
-		local handler="${_ARGS_SUBCOMMANDS[$cmd]}"
+		local handler="${_ARGS_SUBCOMMANDS[$cmd]}" module fn
 		_ARGS_CURRENT_SUBCOMMAND="$cmd"
 		shift
-		"$handler" "$@"
+		case "$handler" in
+			@lazy:*)
+				handler="${handler#@lazy:}"
+				module="${handler%%:*}"
+				fn="${handler#*:}"
+				import "$module" || exit 1
+				"$fn" "$@"
+				;;
+			@exec:*)
+				exec "${handler#@exec:}" "$@"
+				;;
+			*) "$handler" "$@" ;;
+		esac
 		exit $?
 	}
 	return 1
@@ -137,8 +157,8 @@ args.verify() {
 	for value in "${_ARGS_OPT_ARGS[@]}"; do
 		unset "_ARGS_TEMP_ARGS[$value]"
 	done
-	declare -ga _ARGS_FINAL_ARGS=("${_ARGS_TEMP_ARGS[@]}")
-	[[ $(map.len _ARGS_HELP_ARGS) -eq 0 ]] && [[ $(array.len _ARGS_FINAL_ARGS) -gt 0 ]] && log.error "invalid positional arguments" && return 1 || true
+	_ARGS_FINAL_ARGS=("${_ARGS_TEMP_ARGS[@]}")
+	[[ ${#_ARGS_HELP_ARGS[@]} -eq 0 && ${#_ARGS_FINAL_ARGS[@]} -gt 0 ]] && log.error "invalid positional arguments" && return 1 || true
 }
 
 args.has() {
@@ -149,21 +169,34 @@ args.has() {
 }
 
 args.get() {
+	declare -p _ARGS_OPT_ARGS &> /dev/null || return 1
+	local i
 	for o in "$@"; do
-		i=$(args.opt.arg_index "$o")
-		if [[ $i ]]; then
-			args.arg "$i"
-			return 0
-		fi
+		i="${_ARGS_OPT_ARGS[$o]:-}"
+		[[ $i ]] || continue
+		args.arg "$i"
+		return 0
 	done
 	return 1
 }
 
-args.args() { echo "_ARGS_FINAL_ARGS"; }
+args.get.into() {
+	local _d="${1:-}" _i _o
+	[[ -n $_d ]] || return 1
+	shift
+	declare -p _ARGS_OPT_ARGS &> /dev/null || return 1
+	for _o in "$@"; do
+		_i="${_ARGS_OPT_ARGS[$_o]:-}"
+		[[ $_i ]] || continue
+		output.write "$_d" "${_ARGS_ARGS[$_i]}"
+		return
+	done
+	return 1
+}
+
+args.args() { output.write "${1:-}" _ARGS_FINAL_ARGS '%s\n'; }
 
 args.arg() { array.get _ARGS_ARGS "$1"; }
-
-args.opt.arg_index() { echo "${_ARGS_OPT_ARGS[$1]:-}"; }
 
 args.show_help() {
 	usage.show _ARGS_HELP_OPTIONS _ARGS_HELP_ARGS _ARGS_HELP_EXAMPLES _ARGS_HELP_NOTICES

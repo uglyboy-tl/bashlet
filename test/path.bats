@@ -28,6 +28,13 @@ teardown() {
 
 # ========== 默认 XDG 路径 ==========
 
+@test "path.config_dir - 可选输出变量接收路径" {
+	SCRIPT_NAME="myapp"
+	local p=""
+	path.config_dir p > /dev/null
+	[ "$p" = "$XDG_CONFIG_HOME/myapp" ]
+}
+
 @test "path.config_dir - 默认 XDG_CONFIG_HOME/<name>" {
 	SCRIPT_NAME="myapp"
 	run path.config_dir

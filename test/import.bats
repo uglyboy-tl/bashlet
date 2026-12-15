@@ -19,7 +19,7 @@ teardown() {
 	cd "$PROJECT_ROOT/lib/std"
 
 	source "console.sh"
-	[ "${#__loaded_modules[@]}" -eq 3 ]
+	[ "${#__loaded_modules[@]}" -eq 2 ]
 
 	# 验证console.stderr函数可用
 	run console.stderr "test message"
@@ -31,7 +31,7 @@ teardown() {
 
 	# 再次加载（应该被阻止）
 	source "console.sh"
-	[ "${#__loaded_modules[@]}" -eq 3 ]
+	[ "${#__loaded_modules[@]}" -eq 2 ]
 
 	# 验证console.stderr函数可用
 	run console.stderr "test message"
@@ -43,11 +43,11 @@ teardown() {
 	cd "$PROJECT_ROOT/lib/std"
 
 	source "./console.sh"
-	[ "${#__loaded_modules[@]}" -eq 3 ]
+	[ "${#__loaded_modules[@]}" -eq 2 ]
 
 	# 使用仅文件名再次加载（应该被阻止）
 	source "console.sh"
-	[ "${#__loaded_modules[@]}" -eq 3 ]
+	[ "${#__loaded_modules[@]}" -eq 2 ]
 
 	[ "$(type -t console.stderr)" = "function" ]
 }
@@ -56,12 +56,12 @@ teardown() {
 	cd "$PROJECT_ROOT/lib"
 
 	source "std/console.sh"
-	[ "${#__loaded_modules[@]}" -eq 3 ]
+	[ "${#__loaded_modules[@]}" -eq 2 ]
 
 	# 切换到std目录，使用不同相对路径加载（应该被阻止）
 	cd "$PROJECT_ROOT/lib/std"
 	source "./console.sh"
-	[ "${#__loaded_modules[@]}" -eq 3 ]
+	[ "${#__loaded_modules[@]}" -eq 2 ]
 }
 
 @test "console.sh - 绝对路径与相对路径混合" {
@@ -74,8 +74,8 @@ teardown() {
 	source "./console.sh"
 	local count2="${#__loaded_modules[@]}"
 
-	[ "$count1" -eq 3 ]
-	[ "$count2" -eq 3 ]
+	[ "$count1" -eq 2 ]
+	[ "$count2" -eq 2 ]
 }
 
 @test "错误处理 - 空字符串参数" {
@@ -135,7 +135,7 @@ teardown() {
 	local count2="${#__loaded_modules[@]}"
 
 	[ "$count1" -eq 1 ]
-	[ "$count2" -eq 3 ]
+	[ "$count2" -eq 2 ]
 }
 
 @test "console.sh - 不同工作目录下的相对路径" {
@@ -150,8 +150,8 @@ teardown() {
 	source "./console.sh"
 	local count2="${#__loaded_modules[@]}"
 
-	[ "$count1" -eq 3 ]
-	[ "$count2" -eq 3 ]
+	[ "$count1" -eq 2 ]
+	[ "$count2" -eq 2 ]
 }
 
 @test "多级相对路径 - ../../格式加载" {
@@ -204,8 +204,8 @@ EOF
 	import "std/console.sh"
 	local count2="${#__loaded_modules[@]}"
 
-	[ "$count1" -eq 3 ]
-	[ "$count2" -eq 3 ]
+	[ "$count1" -eq 2 ]
+	[ "$count2" -eq 2 ]
 }
 
 @test "import - 绝对路径不受影响" {
@@ -216,7 +216,7 @@ EOF
 	[ "$(type -t console.stderr)" = "function" ]
 
 	# 验证已加载
-	[ "$count1" -eq 3 ]
+	[ "$count1" -eq 2 ]
 }
 
 @test "import - 错误处理" {
