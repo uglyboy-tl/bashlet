@@ -257,6 +257,12 @@ setup() {
 	[ "$output" = "" ]
 }
 
+@test "string.trim - 输出到变量" {
+	local out=""
+	string.trim "  hi  " out
+	[ "$out" = "hi" ]
+}
+
 # ============ string.int.check 测试 ============
 
 @test "string.int.check - 正整数返回成功" {

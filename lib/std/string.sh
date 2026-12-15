@@ -33,8 +33,8 @@ string.escape.sed() {
 }
 
 string.trim() {
-	local s="${1#"${1%%[![:space:]]*}"}"
-	echo "${s%"${s##*[![:space:]]}"}"
+	local _s="${1#"${1%%[![:space:]]*}"}"
+	output.write "${2:-}" "${_s%"${_s##*[![:space:]]}"}"
 }
 
 string.int.check() { [[ $1 =~ ^-?[0-9]+$ ]]; }
