@@ -3,8 +3,8 @@
 set -euo pipefail
 SCRIPT_NAME="Demo"
 VERSION="1.0.0"
-[[ ${BASH_SOURCE[0]} == */* ]] && _dir="${BASH_SOURCE[0]%/*}/.." || _dir=".."
-source "$_dir/lib/std/import.sh"
+[[ ${BASH_SOURCE[0]} == */* ]] && PROJECT_ROOT="${BASH_SOURCE[0]%/*}/.." || PROJECT_ROOT=".."
+source "$PROJECT_ROOT/lib/std/import.sh"
 
 .env # 可选：加载调用方脚本所在目录的 .env（裸文件名运行时该目录即 CWD）
 

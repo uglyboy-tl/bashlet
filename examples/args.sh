@@ -16,8 +16,8 @@
 #   deploy   部署应用
 #
 
-[[ ${BASH_SOURCE[0]} == */* ]] && _dir="${BASH_SOURCE[0]%/*}/.." || _dir=".."
-source "$_dir/lib/std/import.sh"
+[[ ${BASH_SOURCE[0]} == */* ]] && PROJECT_ROOT="${BASH_SOURCE[0]%/*}/.." || PROJECT_ROOT=".."
+source "$PROJECT_ROOT/lib/std/import.sh"
 
 import core/args
 import core/log
