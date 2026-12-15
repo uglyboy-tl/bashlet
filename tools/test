@@ -5,18 +5,19 @@
 set -euo pipefail
 SCRIPT_NAME="测试运行器"
 VERSION="1.0.3"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-BATS_DIR="$(cd test/bats && pwd)"
+SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
+[[ $SCRIPT_DIR == "${BASH_SOURCE[0]}" ]] && SCRIPT_DIR="."
+[[ $SCRIPT_DIR == /* ]] || SCRIPT_DIR="$(cd "$SCRIPT_DIR" && pwd)"
+PROJECT_ROOT="${SCRIPT_DIR%/*}"
+BATS_DIR="$PWD/test/bats"
 BATS_EXEC="$BATS_DIR/bin/bats"
 
 source "$PROJECT_ROOT/lib/std/import.sh"
-import std/fs
 import core/args
 
 # 检查Bats是否可用
 check_bats() {
-	fs.file.exists "$BATS_EXEC" && return 0
+	[[ -f $BATS_EXEC ]] && return 0
 	log.error "Bats测试框架未找到: $BATS_EXEC"
 	log.info "请确保Bats已正确安装在 test/bats/ 目录"
 	exit 1
@@ -24,27 +25,12 @@ check_bats() {
 
 # 构建Bats命令参数
 build_bats_args() {
-	local -a args=()
-
-	# 设置默认参数
-	args+=("--jobs" "$JOBS")
-
-	# 格式选项
-	if [[ $TAP_FORMAT == "true" ]]; then
-		args+=("--tap")
-	fi
-
-	# 过滤选项
-	if [[ -n $FILTER_PATTERN ]]; then
-		args+=("--filter" "$FILTER_PATTERN")
-	fi
-
-	# 计数选项
-	if [[ $COUNT_ONLY == "true" ]]; then
-		args+=("--count")
-	fi
-
-	echo "${args[@]}"
+	local -n _args_ref="$1"
+	_args_ref=("--jobs" "$JOBS")
+	[[ $TAP_FORMAT == "true" ]] && _args_ref+=("--tap")
+	[[ -n $FILTER_PATTERN ]] && _args_ref+=("--filter" "$FILTER_PATTERN")
+	[[ $COUNT_ONLY == "true" ]] && _args_ref+=("--count")
+	return 0
 }
 
 # 运行测试
@@ -57,15 +43,14 @@ run_tests() {
 	cd test
 	export PATH="$BATS_DIR/bin:$PATH"
 
-	# 构建Bats命令
-	local bats_args
-	bats_args=$(build_bats_args)
+	local -a bats_args=() targets=()
+	build_bats_args bats_args
+	read -r -a targets <<< "$test_path"
 
-	# 运行测试
-	log.info "执行: bats $bats_args $test_path"
+	log.info "执行: bats ${bats_args[*]} $test_path"
 
 	local exit_code=0
-	eval "bats $bats_args $test_path" || exit_code=$?
+	"$BATS_EXEC" "${bats_args[@]}" "${targets[@]}" || exit_code=$?
 	if ((exit_code == 0)); then
 		log.success "执行成功!"
 	else
@@ -108,7 +93,7 @@ main() {
 	args.add_options "tap" "t" "使用TAP格式输出"
 	args.add_options "count" "c" "只计算测试数量"
 	args.add_options "exclude" "x" "排除匹配路径的测试文件" "PATTERN"
-	args.add_options "arg" "测试文件/模式" "可选：指定测试文件或目录(默认: 运行所有测试)"
+	args.add_options "arg" "测试文件" "可选：测试文件或目录，多个用空格分隔(默认: 运行所有测试)"
 	args.add_options "example" "" "# 运行所有测试"
 	args.add_options "example" "test.bats" "# 运行单个测试文件"
 	args.add_options "example" '-f "log"' '# 运行包含"log"的测试'
@@ -121,10 +106,12 @@ main() {
 	args.has "-v" "--version" && usage.version && exit 0
 	args.has "-c" "--count" && COUNT_ONLY="true" || COUNT_ONLY="false"
 	args.has "-t" "--tap" && TAP_FORMAT="true" || TAP_FORMAT="false"
-	FILTER_PATTERN=$(args.get "-f" "--filter" 2> /dev/null) || FILTER_PATTERN=""
-	JOBS=$(args.get "-j" "--jobs" 2> /dev/null) || JOBS="1"
-	EXCLUDE_PATTERN=$(args.get "-x" "--exclude" 2> /dev/null) || EXCLUDE_PATTERN=""
-	declare -n main_args=$(args.args)
+	args.get.into FILTER_PATTERN "-f" "--filter" 2> /dev/null || FILTER_PATTERN=""
+	args.get.into JOBS "-j" "--jobs" 2> /dev/null || JOBS="1"
+	args.get.into EXCLUDE_PATTERN "-x" "--exclude" 2> /dev/null || EXCLUDE_PATTERN=""
+	local _args_name
+	args.args _args_name
+	declare -n main_args="$_args_name"
 	[[ ${#main_args[@]} -ne 0 ]] && TEST_TARGET="${main_args[*]}" || TEST_TARGET="."
 
 	# --exclude：仅在默认全量运行时生效，按路径过滤测试文件

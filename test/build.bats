@@ -85,6 +85,12 @@ _build_fixture() {
 	bash -n "$out"
 }
 
+@test "build 跳过动态 import 参数" {
+	printf '#!/usr/bin/env bash\nSCRIPT_NAME="Dyn"\nimport core/args\nmain() {\n\timport "$module"\n}\nmain "$@"\n' > "$OUT_DIR/dyn.sh"
+	run env OUTPUT_DIR="$OUT_DIR" "$PROJECT_ROOT/tools/build" "$OUT_DIR/dyn.sh"
+	assert_success
+}
+
 @test "build 无法解析的 import 时失败并报错" {
 	run env OUTPUT_DIR="$OUT_DIR" "$PROJECT_ROOT/tools/build" "$FIXTURES/bad_import.sh"
 	[ "$status" -ne 0 ]

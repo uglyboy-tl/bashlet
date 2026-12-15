@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2034
+# bashlet 热路径微基准：输出相对空函数调用基线的比值（与机器绝对速度无关）
+
+set -euo pipefail
+SCRIPT_NAME="性能基准"
+VERSION="1.0.0"
+SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
+[[ $SCRIPT_DIR == "${BASH_SOURCE[0]}" ]] && SCRIPT_DIR="."
+[[ $SCRIPT_DIR == /* ]] || SCRIPT_DIR="$(cd "$SCRIPT_DIR" && pwd)"
+PROJECT_ROOT="${SCRIPT_DIR%/*}"
+
+source "$PROJECT_ROOT/lib/std/import.sh"
+import core/args core/config core/log core/usage core/config.persist std/cache std/console std/fs
+
+N="${1:-200}"
+[[ $N =~ ^[1-9][0-9]*$ ]] || {
+	echo "usage: tools/bench [positive integer]" >&2
+	exit 1
+}
+
+_now() {
+	if [[ -n ${EPOCHREALTIME:-} ]]; then
+		_NOW="${EPOCHREALTIME/./}"
+	else
+		_NOW=$(($(date +%s%N) / 1000))
+	fi
+}
+
+_bench_noop() { :; }
+_BASE_REP=100
+
+_report() { # <label> <start_us> <end_us>
+	local _r=$((($3 - $2) * 100 * _BASE_REP / _BASE_US))
+	printf '%-24s %8d.%02dx\n' "$1" $((_r / 100)) $((_r % 100))
+}
+
+_tmp=$(mktemp)
+_cache_dir=$(mktemp -d)
+trap 'rm -f "$_tmp"; rm -rf "$_cache_dir"' EXIT
+
+printf '%-24s %9s\n' benchmark relative
+_now
+_t0=$_NOW
+for ((_i = 0; _i < N * _BASE_REP; _i++)); do _bench_noop; done
+_now
+_BASE_US=$((_NOW - _t0))
+((_BASE_US > 0)) || _BASE_US=1
+printf '%-24s %8d.%02dx\n' baseline 1 0
+
+declare -A _ARGS_SUBCOMMANDS=() _ARGS_SUBCOMMANDS_DESC=()
+_ARGS_CURRENT_SUBCOMMAND=""
+declare -A _opts=()
+for _i in $(seq 1 12); do _opts["-o$_i, --option$_i VALUE"]="配置项描述 $_i 中文"; done
+declare -A _args=([input]="输入文件") _examples=() _notices=()
+for _i in $(seq 1 4); do _examples["cmd$_i"]="示例 $_i"; done
+_now
+_t0=$_NOW
+for ((_i = 0; _i < N; _i++)); do usage.show _opts _args _examples _notices > /dev/null; done
+_now
+_report usage.show "$_t0" "$_NOW"
+
+args.init "bench" > /dev/null 2>&1 || true
+args.add_options "file" "f" "file" "FILE" > /dev/null 2>&1 || true
+args.parse -f x > /dev/null 2>&1 || true
+_now
+_t0=$_NOW
+for ((_i = 0; _i < N; _i++)); do args.get "-f" > /dev/null; done
+_now
+_report args.get "$_t0" "$_NOW"
+
+_now
+_t0=$_NOW
+for ((_i = 0; _i < N; _i++)); do console.display_width "中文标题 test" > /dev/null; done
+_now
+_report console.display_width "$_t0" "$_NOW"
+
+printf '[database]\nhost = "old"\nport = "3306"\n' > "$_tmp"
+_now
+_t0=$_NOW
+for ((_i = 0; _i < N; _i++)); do fs.find "$_tmp" '^port' "" _key; done
+_now
+_report fs.find "$_t0" "$_NOW"
+_now
+_t0=$_NOW
+for ((_i = 0; _i < N; _i++)); do fs.replace "$_tmp" '^host' 'host = "new"' 2; done
+_now
+_report fs.replace "$_t0" "$_NOW"
+
+config.register "database.host" "" "string"
+_now
+_t0=$_NOW
+for ((_i = 0; _i < N; _i++)); do config.persist.update "database.host" "new" "$_tmp" > /dev/null; done
+_now
+_report config.persist.update "$_t0" "$_NOW"
+
+export SCRIPT_CACHE_DIR="$_cache_dir"
+cache.put demo key 'hello world'
+_now
+_t0=$_NOW
+for ((_i = 0; _i < N; _i++)); do cache.path demo key > /dev/null; done
+_now
+_report cache.path "$_t0" "$_NOW"
+_now
+_t0=$_NOW
+for ((_i = 0; _i < N; _i++)); do cache.get demo key 60 > /dev/null; done
+_now
+_report cache.get "$_t0" "$_NOW"

@@ -7,7 +7,7 @@ set -euo pipefail
 SCRIPT_NAME="脚本整合器"
 VERSION="4.0.0"
 LC_COLLATE=C
-PROJECT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+PROJECT_ROOT=$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)
 source "$PROJECT_ROOT/lib/std/import.sh"
 .env
 import std/ansi
@@ -24,6 +24,8 @@ extract_imports() {
 	while IFS= read -r line || [[ -n $line ]]; do
 		[[ $line =~ ^[[:space:]]*import[[:space:]]+(.*)$ ]] || continue
 		rest="${BASH_REMATCH[1]%%#*}"
+		# 含 $ 的是函数体里的动态 import（如 args.add_subcommand_from），不参与静态依赖
+		[[ $rest == *\$* ]] && continue
 		for mod in $rest; do
 			printf '%s\n' "$mod"
 		done
@@ -65,7 +67,7 @@ _collect_deps() {
 analyze_dependencies() {
 	_BUILD_SEEN=()
 	_BUILD_ORDER=()
-	_BUILD_LIB_DIR="$(cd "$(dirname "$1")" && pwd)/lib"
+	_BUILD_LIB_DIR="${1%/*}/lib"
 	[[ -d $_BUILD_LIB_DIR ]] || _BUILD_LIB_DIR=""
 	_collect_deps "$1" || return 1
 	printf '%s\n' "${_BUILD_ORDER[@]}"
@@ -80,10 +82,6 @@ strip_directives() {
 		[[ $line =~ ^(#!|set[[:space:]]|SCRIPT_NAME=|source[[:space:]]|import[[:space:]]) ]] && continue
 		printf '%s\n' "$line"
 	done < "$file"
-}
-
-get_script_name() {
-	sed -n 's/^SCRIPT_NAME="\(.*\)"/\1/p' "$1" | head -1
 }
 
 # 可选压缩：有 shfmt 就用 minify，没有则保持原样（产物可执行，只是体积偏大）
@@ -128,10 +126,23 @@ build() {
 		return 1
 	}
 
-	SCRIPT_NAME="$(get_script_name "$main_path")"
-	[[ -n $SCRIPT_NAME ]] || SCRIPT_NAME="$(basename "${MAIN_FILE%.sh}")"
+	SCRIPT_NAME=""
+	local _line
+	while IFS= read -r _line; do
+		[[ $_line =~ ^SCRIPT_NAME=\"(.*)\"$ ]] && {
+			SCRIPT_NAME="${BASH_REMATCH[1]}"
+			break
+		}
+	done < "$main_path"
+	[[ -n $SCRIPT_NAME ]] || {
+		SCRIPT_NAME="${MAIN_FILE##*/}"
+		SCRIPT_NAME="${SCRIPT_NAME%.sh}"
+	}
 	[[ -n ${OUTPUT_FILE:-} ]] || OUTPUT_FILE="${OUTPUT_DIR:-$PROJECT_ROOT/build}/${SCRIPT_NAME,,}"
-	mkdir -p "$(dirname "$OUTPUT_FILE")"
+	local _out_dir="${OUTPUT_FILE%/*}"
+	[[ $_out_dir == "$OUTPUT_FILE" ]] && _out_dir="."
+	[[ -n $_out_dir ]] || _out_dir="/"
+	[[ -d $_out_dir ]] || mkdir -p "$_out_dir"
 
 	# 入口脚本可用注释指令 `# build:keep-env` 选择保留 .env 加载
 	local keep_env=false
@@ -171,9 +182,11 @@ main() {
 	args.add_options "output" "o" "输出文件" "STRING"
 	args.process "$@"
 	args.has "-v" "--version" && usage.version && exit 0
-	declare -n args=$(args.args)
+	local _args_name
+	args.args _args_name
+	declare -n args="$_args_name"
 	[[ ${#args[@]} -gt 0 ]] && MAIN_FILE="${args[0]}" || MAIN_FILE="main.sh"
-	OUTPUT_FILE=$(args.get "-o" "--output" 2> /dev/null) || OUTPUT_FILE=""
+	args.get.into OUTPUT_FILE "-o" "--output" 2> /dev/null || OUTPUT_FILE=""
 	build
 }
 
