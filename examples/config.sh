@@ -4,10 +4,8 @@
 # 通过代码展示配置注册、加载、数组配置和保存功能
 #
 
-_dir="${BASH_SOURCE[0]%/*}"
-[[ $_dir == "${BASH_SOURCE[0]}" ]] && _dir="."
-PROJECT_ROOT=$(cd "$_dir/.." && pwd)
-source "$PROJECT_ROOT/lib/std/import.sh"
+[[ ${BASH_SOURCE[0]} == */* ]] && _dir="${BASH_SOURCE[0]%/*}/.." || _dir=".."
+source "$_dir/lib/std/import.sh"
 
 import core/config
 import core/config.persist
