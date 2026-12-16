@@ -39,7 +39,11 @@ fs.find() {
 fs.replace() {
 	local _r
 	string.escape.sed "$3" _r || return 1
-	[[ -n ${4:-} ]] && sed -i "${4},/$2/{/$2/{s|.*|$_r|}}" "$1" || sed -i "/$2/{s|.*|$_r|}" "$1"
+	[[ -n ${4:-} ]] || {
+		sed -i "/$2/{s|.*|$_r|}" "$1"
+		return
+	}
+	sed -i "${4},\$ { /$2/{s|.*|$_r|; :a; n; ba } }" "$1"
 }
 
 fs.insert() { sed -i "/$2/a\\$3" "$1" 2> /dev/null; }

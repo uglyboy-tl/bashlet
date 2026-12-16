@@ -483,6 +483,16 @@ EOF
 	grep -q '^\[packages.lf\]$' "$f"
 }
 
+@test "config.persist.update: 更新已有键不误改后续段同名键" {
+	local f="/tmp/test_update_existing_scope_$$.toml"
+	config.array.register "packages" "latest_version" ""
+	printf '[packages.a]\nlatest_version = "old-a"\n\n[packages.b]\nlatest_version = "old-b"\n' > "$f"
+	config.persist.update "packages" "a" "latest_version" "new-a" "$f"
+	grep -q '^latest_version = "new-a"$' "$f"
+	[ "$(grep -c '^latest_version = "new-a"$' "$f")" -eq 1 ]
+	grep -q '^latest_version = "old-b"$' "$f"
+}
+
 @test "config.persist.update: 段内新增键不误改后续段同名键" {
 	local f="/tmp/test_update_scope_$$.toml"
 	config.register "a.x" "" "string"

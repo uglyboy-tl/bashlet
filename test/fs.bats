@@ -193,7 +193,7 @@ teardown() {
 	local test_file="/tmp/test_replace_$$.txt"
 	fs.write "$test_file" "line1: apple" "line2: banana" "line3: apple" "line4: cherry"
 
-	run fs.replace "$test_file" "apple" "lineX: replaced" "0"
+	run fs.replace "$test_file" "apple" "lineX: replaced" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -206,7 +206,7 @@ teardown() {
 	local test_file="/tmp/test_replace_regex_$$.txt"
 	fs.write "$test_file" "version: 1.0.0" "author: john" "version: 2.0.0"
 
-	run fs.replace "$test_file" "version:.*" "version: 3.0.0" "0"
+	run fs.replace "$test_file" "version:.*" "version: 3.0.0" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -261,6 +261,19 @@ teardown() {
 	rm -f "$test_file"
 }
 
+@test "fs.replace - 起始行本身匹配时只替换该行一次" {
+	local test_file="/tmp/test_replace_start_match_$$.txt"
+	fs.write "$test_file" "key = old" "other = keep" "key = later"
+
+	run fs.replace "$test_file" "key" "key = new" "1"
+	[ "$status" -eq 0 ]
+
+	local content=$(cat "$test_file")
+	[ "$content" = $'key = new\nother = keep\nkey = later' ]
+
+	rm -f "$test_file"
+}
+
 @test "fs.replace - 起始行号之后无匹配时不修改" {
 	local test_file="/tmp/test_replace_no_match_after_$$.txt"
 	fs.write "$test_file" "apple: first" "banana" "cherry" "apple: last"
@@ -282,7 +295,7 @@ teardown() {
 	local test_file="/tmp/test_replace_special_$$.txt"
 	fs.write "$test_file" "version=1.0.0" "path=/usr/local/bin" "version=2.0.0"
 
-	run fs.replace "$test_file" "version=.*" "version=3.0.0" "0"
+	run fs.replace "$test_file" "version=.*" "version=3.0.0" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -295,7 +308,7 @@ teardown() {
 	local test_file="/tmp/test_replace_whole_line_$$.txt"
 	fs.write "$test_file" "# old comment" "code line" "# another comment"
 
-	run fs.replace "$test_file" "old comment" "# new comment here" "0"
+	run fs.replace "$test_file" "old comment" "# new comment here" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -304,12 +317,12 @@ teardown() {
 	rm -f "$test_file"
 }
 
-@test "fs.replace - 从第0行开始等同于从文件开头" {
+@test "fs.replace - 从第1行开始从文件头替换" {
 	local test_file="/tmp/test_replace_zero_$$.txt"
 	fs.write "$test_file" "first" "second" "third"
 
-	# 显式指定从第0行开始
-	run fs.replace "$test_file" "second" "SECOND_LINE" "0"
+	# 第 4 参数是 1 起的起始行号
+	run fs.replace "$test_file" "second" "SECOND_LINE" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -322,7 +335,7 @@ teardown() {
 	local test_file="/tmp/test_replace_empty_$$.txt"
 	fs.write "$test_file"
 
-	run fs.replace "$test_file" "pattern" "replacement" "0"
+	run fs.replace "$test_file" "pattern" "replacement" "1"
 	[ "$status" -eq 0 ]
 
 	# 文件仍为空
@@ -335,7 +348,7 @@ teardown() {
 	local test_file="/tmp/test_replace_single_$$.txt"
 	fs.write "$test_file" "only line"
 
-	run fs.replace "$test_file" "only" "ONLY_LINE" "0"
+	run fs.replace "$test_file" "only" "ONLY_LINE" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -349,7 +362,7 @@ teardown() {
 	fs.write "$test_file" "line1: apple" "line2: banana" "line3: apple"
 
 	# 测试替换内容包含 | 字符
-	run fs.replace "$test_file" "apple" "fruit|with|pipe" "0"
+	run fs.replace "$test_file" "apple" "fruit|with|pipe" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -363,7 +376,7 @@ teardown() {
 	fs.write "$test_file" "config: old_value" "other: line"
 
 	# 测试替换内容包含多个 | 字符
-	run fs.replace "$test_file" "old_value" "a|b|c|d|e" "0"
+	run fs.replace "$test_file" "old_value" "a|b|c|d|e" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -405,7 +418,7 @@ teardown() {
 	fs.write "$test_file" "value: old"
 
 	# 测试替换内容以 | 开头或结尾
-	run fs.replace "$test_file" "old" "|start|middle|end|" "0"
+	run fs.replace "$test_file" "old" "|start|middle|end|" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -419,7 +432,7 @@ teardown() {
 	fs.write "$test_file" "path: /old/path"
 
 	# 测试替换内容包含 \ 和 | 的混合
-	run fs.replace "$test_file" "\/old\/path" '/usr/local/bin|/opt/bin|C:\Program Files' "0"
+	run fs.replace "$test_file" "\/old\/path" '/usr/local/bin|/opt/bin|C:\Program Files' "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -433,7 +446,7 @@ teardown() {
 	fs.write "$test_file" "config: old_value"
 
 	# 使用 fs.replace 替换内容包含 & (整行替换)
-	run fs.replace "$test_file" "old_value" "user&password" "0"
+	run fs.replace "$test_file" "old_value" "user&password" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -447,7 +460,7 @@ teardown() {
 	fs.write "$test_file" "path: /usr/local/bin"
 
 	# 替换内容包含 \ & | (整行替换)
-	run fs.replace "$test_file" "$(string.escape.regex "/usr/local/bin")" 'C:\Program Files&Tools|C:\opt' "0"
+	run fs.replace "$test_file" "$(string.escape.regex "/usr/local/bin")" 'C:\Program Files&Tools|C:\opt' "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
@@ -461,7 +474,7 @@ teardown() {
 	fs.write "$test_file" "path: /usr/local/bin" "path: /usr/bin"
 
 	local escaped=$(string.escape.regex "/usr/local/bin")
-	run fs.replace "$test_file" "$escaped" "path: /opt/bin" "0"
+	run fs.replace "$test_file" "$escaped" "path: /opt/bin" "1"
 	[ "$status" -eq 0 ]
 
 	local content=$(cat "$test_file")
